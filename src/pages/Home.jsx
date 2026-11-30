@@ -124,6 +124,7 @@ export function Product() {
   const { id } = useParams();
   const { products, cart, add, ratings } = useShop();
   const [shown, setShown] = useState(0);
+  const [big, setBig] = useState(false);
   if (products === null) return <Loader />;
   const p = products.find(x => x.id === id);
   if (!p) return <div className="wrap page narrow"><p className="empty">This item is no longer available.</p><Link to="/" className="btn">Back to shop</Link></div>;
@@ -133,7 +134,13 @@ export function Product() {
   return (
     <div className="wrap page detail fade">
       <div className="gallery">
-        <div className="pic big">{imgs.length ? <img src={imgs[Math.min(shown, imgs.length - 1)]} alt={p.name} /> : <Gem size={96} />}</div>
+        <div className="pic big">{imgs.length
+          ? <button className="zoomin" onClick={() => setBig(true)} aria-label={'View larger photo of ' + p.name}>
+              <img src={imgs[Math.min(shown, imgs.length - 1)]} alt={p.name} />
+              <span className="zoomhint" aria-hidden="true">⤢ Tap to zoom</span>
+            </button>
+          : <Gem size={96} />}</div>
+        {big && <Viewer imgs={imgs} start={Math.min(shown, imgs.length - 1)} name={p.name} onClose={n => { setShown(n); setBig(false); }} />}
         {imgs.length > 1 && (
           <div className="thumbs">
             {imgs.map((src, n) => (
@@ -160,6 +167,37 @@ export function Product() {
         {reelEmbed(p.reel) && <div className="preel"><h2 className="h2">Watch the reel</h2><Reel url={p.reel} title={'Reel: ' + p.name} /></div>}
       </div>
       <Reviews pid={p.id} />
+    </div>
+  );
+}
+
+/* Full-screen photo viewer: arrows / swipe for the next photo, tap the photo to zoom in. */
+function Viewer({ imgs, start, name, onClose }) {
+  const [n, setN] = useState(start);
+  const [zoom, setZoom] = useState(false);
+  const x0 = useRef(null);
+  const go = d => { setZoom(false); setN(i => (i + d + imgs.length) % imgs.length); };
+  const close = () => onClose(n);
+  useEffect(() => {
+    const k = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); };
+    addEventListener('keydown', k);
+    document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  });
+  return (
+    <div className="viewer" role="dialog" aria-modal="true" aria-label={'Photos of ' + name}
+      onTouchStart={e => { x0.current = e.touches.length === 1 ? e.touches[0].clientX : null; }}
+      onTouchEnd={e => { if (zoom || x0.current === null || imgs.length < 2) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
+      <button className="vclose" autoFocus onClick={close} aria-label="Close">×</button>
+      <div className={'vstage' + (zoom ? ' zoomed' : '')} onClick={e => e.target === e.currentTarget && close()}>
+        <img key={n} src={imgs[n]} alt={`${name}, photo ${n + 1} of ${imgs.length}`} onClick={() => setZoom(z => !z)} />
+      </div>
+      {imgs.length > 1 && <>
+        <button className="varrow prev" onClick={() => go(-1)} aria-label="Previous photo">‹</button>
+        <button className="varrow next" onClick={() => go(1)} aria-label="Next photo">›</button>
+        <div className="vcount">{n + 1} / {imgs.length}</div>
+      </>}
+      <div className="vhint">{zoom ? 'Tap photo to zoom out' : 'Tap photo to zoom in'}</div>
     </div>
   );
 }
