@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { CATS, SHOP, priceText, hasPrice, catName, askPriceLink } from '../config';
+import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink } from '../config';
 import { STORE_PHOTOS } from '../catalog';
 import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
 import { when } from './Orders';
@@ -42,16 +42,22 @@ function Card({ p, i }) {
 export default function Home() {
   const { products } = useShop();
   const [cat, setCat] = useState('all');
+  const [sec, setSec] = useState('all');
   const [q, setQ] = useState('');
   const reels = (products || []).filter(p => reelEmbed(p.reel));
-  const cats = CATS.filter(([k]) => k === 'all' || (products || []).some(p => p.cat === k));
-  const list = (products || []).filter(p => (cat === 'all' || p.cat === cat) && p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const inSec = (products || []).filter(p => inSection(p, sec));
+  const cats = allCats(products).filter(([k]) => k === 'all' || inSec.some(p => p.cat === k));
+  const list = inSec.filter(p => (cat === 'all' || p.cat === cat) && p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const pickSec = s => { setSec(s); setCat('all'); };
 
   return (
     <>
       <section className="hero">
         <Spark className="s1" /><Spark className="s2" /><Spark className="s3" />
+        <div className="hglow" aria-hidden="true" />
+        <div className="hring" aria-hidden="true" />
         <div className="wrap hero-in">
+          <span className="nowopen pop">✦ Now open ✦</span>
           <div className="eyebrow rise" style={{ animationDelay: '0ms' }}>{SHOP.malayalam} · {SHOP.tagline}</div>
           <h1 className="rise" style={{ animationDelay: '120ms' }}>Ornaments that make every day <em>shine</em></h1>
           <p className="rise" style={{ animationDelay: '240ms' }}>Fashion ornaments for ladies and gents. Add to bag, place your order, and we confirm it on WhatsApp.</p>
@@ -59,10 +65,24 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="marquee" aria-hidden="true">
+        <div className="mtrack">
+          {[0, 1].map(n => <span key={n}>{['Grand opening', 'Earrings', 'Jhumkas', 'Necklaces', 'Bracelets', 'Hair accessories', 'Ladies', 'Gents', 'Order on WhatsApp'].map(t => <b key={t}>{t} <i>✦</i> </b>)}</span>)}
+        </div>
+      </div>
+
       <PosterBanner />
       <PosterPopup />
 
       <section id="shop" className="wrap page">
+        <div className="sections" role="group" aria-label="Shop for">
+          {SECTIONS.map(([k, l]) => (
+            <button key={k} className="sec" aria-pressed={sec === k} onClick={() => pickSec(k)}>
+              <span className="secicon" aria-hidden="true">{k === 'women' ? '♀' : k === 'men' ? '♂' : '✦'}</span>{l}
+              <small>{k === 'all' ? (products || []).length : (products || []).filter(p => inSection(p, k)).length} items</small>
+            </button>
+          ))}
+        </div>
         <div className="tools">
           <div className="chips" role="group" aria-label="Categories">
             {cats.map(([k, l]) => <button key={k} className="chip" aria-pressed={cat === k} onClick={() => setCat(k)}>{l}</button>)}
@@ -70,7 +90,7 @@ export default function Home() {
           <input className="search" id="search" type="search" placeholder="Search ornaments" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
         </div>
         {products === null ? <Loader /> : list.length === 0
-          ? <p className="empty">{products.length ? 'Nothing matches. Try another search.' : 'Our new collection is coming soon.'}</p>
+          ? <p className="empty">{products.length ? 'Nothing matches. Try another search.' : 'New items are being added. Check back in a little while.'}</p>
           : <div className="grid">{list.map((p, i) => <Card key={p.id} p={p} i={i} />)}</div>}
       </section>
 

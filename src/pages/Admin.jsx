@@ -4,11 +4,11 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { db, firebaseConfig } from '../firebase';
 import { useShop } from '../ctx';
-import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice } from '../config';
+import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice, allCats, catKey, SECTIONS, whoOf, inSection } from '../config';
 import { COLLECTION } from '../catalog';
 import { Loader, Gem, Stars, compress, reelEmbed } from '../ui';
 import { when } from './Orders';
-import { Poster, POSTER_TAGS, DEMO_POSTER } from '../posters';
+import { Poster, POSTER_TAGS, DEMO_POSTERS } from '../posters';
 
 export default function Admin() {
   const { user } = useShop();
@@ -128,7 +128,8 @@ function DeleteBtn({ label, onYes }) {
 }
 
 /* ---------- Products: admin only ---------- */
-const BLANK = { name: '', cat: 'earrings', price: '', stock: '', desc: '', imgs: [], reel: '' };
+const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '' };
+const NEW = '__new__';
 const photos = p => p.imgs?.length ? p.imgs : p.img ? [p.img] : [];
 
 function ProductsTab({ admin }) {
@@ -149,8 +150,10 @@ function ProductsTab({ admin }) {
     e.preventDefault();
     setErr('');
     if (f.reel.trim() && !reelEmbed(f.reel)) return setErr('Reel link not recognised. Paste an Instagram reel or YouTube Shorts link.');
+    if (f.cat === NEW && !f.newCat.trim()) return setErr('Type the new category name.');
+    const cat = f.cat === NEW ? catKey(f.newCat, products) : f.cat;
     setBusy(true);
-    const data = { name: f.name.trim(), cat: f.cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
+    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
     try {
       if (edit) await updateDoc(doc(db, 'products', edit), data);
       else await addDoc(collection(db, 'products'), { ...data, createdAt: Date.now() });
@@ -158,7 +161,7 @@ function ProductsTab({ admin }) {
     } catch (e2) { console.error(e2); setErr('Could not save the item. Try again.'); }
     setBusy(false);
   }
-  const startEdit = p => { setEdit(p.id); setF({ name: p.name, cat: p.cat, price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
     <div className="two">
@@ -166,7 +169,14 @@ function ProductsTab({ admin }) {
         <h2 className="h2">{edit ? 'Edit item' : 'Add new item'}</h2>
         <form className="form" onSubmit={save}>
           <label htmlFor="p-name">Item name<input id="p-name" required value={f.name} onChange={set('name')} /></label>
-          <label htmlFor="p-cat">Category<select id="p-cat" value={f.cat} onChange={set('cat')}>{CATS.filter(([k]) => k !== 'all').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label htmlFor="p-who">Section<select id="p-who" value={f.who} onChange={set('who')}>
+            {SECTIONS.filter(([k]) => k !== 'all').map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="both">Both (Women and Men)</option>
+          </select></label>
+          <label htmlFor="p-cat">Category<select id="p-cat" value={f.cat} onChange={set('cat')}>
+            {allCats(products).filter(([k]) => k !== 'all').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            <option value={NEW}>+ New category…</option>
+          </select></label>
+          {f.cat === NEW && <label htmlFor="p-newcat">New category name<input id="p-newcat" autoFocus required maxLength="40" placeholder="e.g. Rings, Anklets, Watches" value={f.newCat} onChange={set('newCat')} /></label>}
           <div className="pair">
             <label htmlFor="p-price">Price (₹, optional)<input id="p-price" type="number" min="0" placeholder="Leave empty: price on request" value={f.price} onChange={set('price')} /></label>
             <label htmlFor="p-stock">Stock<input id="p-stock" type="number" min="0" required value={f.stock} onChange={set('stock')} /></label>
@@ -197,14 +207,18 @@ function ItemGrid({ products, admin, onEdit }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [stock, setStock] = useState('all');
-  const cats = CATS.filter(([k]) => k === 'all' || products.some(p => p.cat === k));
-  const list = products.filter(p => (cat === 'all' || p.cat === cat)
+  const [sec, setSec] = useState('all');
+  const cats = allCats(products).filter(([k]) => k === 'all' || products.some(p => p.cat === k));
+  const list = products.filter(p => inSection(p, sec) && (cat === 'all' || p.cat === cat)
     && (stock === 'all' || (stock === 'out' ? !(p.stock > 0) : stock === 'low' ? p.stock > 0 && p.stock <= 3 : stock === 'noprice' ? !hasPrice(p.price) : true))
     && p.name.toLowerCase().includes(q.trim().toLowerCase()));
   const n = f => products.filter(f).length;
   return (
     <>
       <input className="isearch" type="search" placeholder="Search items" aria-label="Search items" value={q} onChange={e => setQ(e.target.value)} />
+      <div className="chips sub" role="group" aria-label="Section">
+        {SECTIONS.map(([k, l]) => <button key={k} className="chip sm" aria-pressed={sec === k} onClick={() => setSec(k)}>{l} ({k === 'all' ? products.length : n(p => inSection(p, k))})</button>)}
+      </div>
       <div className="chips sub" role="group" aria-label="Category">
         {cats.map(([k, l]) => <button key={k} className="chip sm" aria-pressed={cat === k} onClick={() => setCat(k)}>{l} ({k === 'all' ? products.length : n(p => p.cat === k)})</button>)}
       </div>
@@ -297,8 +311,8 @@ function PostersTab() {
       <section>
         <h2 className="h2">Posters ({posters?.length || 0})</h2>
         {posters === null ? <Loader /> : !posters.length ? <>
-          <p className="empty">No posters yet. The website shows this demo poster until you add one:</p>
-          <div className="pprev"><Poster p={DEMO_POSTER} /></div>
+          <p className="empty">No posters yet. The website shows these grand opening posters until you add one:</p>
+          {DEMO_POSTERS.map(p => <div className="pprev" key={p.id}><Poster p={p} /></div>)}
         </> : posters.map(p => (
           <div className="line" key={p.id}>
             <div className="thumb">{p.img ? <img src={p.img} alt="" /> : <Gem />}</div>

@@ -14,6 +14,24 @@ export const CATS = [
   ['hair', 'Hair Accessories'], ['ladies', 'Ladies'], ['gents', 'Gents'],
 ];
 export const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
+// Fixed categories plus any new ones typed in while adding items (stored as the typed name).
+export const allCats = (products = []) => {
+  const extra = [...new Set((products || []).map(p => p.cat).filter(c => c && !CATS.some(x => x[0] === c)))].sort();
+  return [...CATS, ...extra.map(c => [c, c])];
+};
+// Typed category text -> category key. Reuses an existing category when the name matches.
+export const catKey = (text, products) => {
+  const t = text.trim().replace(/\s+/g, ' ');
+  const low = t.toLowerCase();
+  const hit = allCats(products).find(([k, l]) => k !== 'all' && (k.toLowerCase() === low || l.toLowerCase() === low));
+  return hit ? hit[0] : t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+// Shop sections: Women / Men. Items keep a `who` field ('women' | 'men' | 'both').
+export const SECTIONS = [['all', 'All'], ['women', 'Women'], ['men', 'Men']];
+// Older items without `who`: the Gents category is Men, everything else Women.
+export const whoOf = p => p.who || (p.cat === 'gents' ? 'men' : 'women');
+export const inSection = (p, s) => s === 'all' || whoOf(p) === s || whoOf(p) === 'both';
 export const rupee = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 // Price is optional. Items without a price show "Price on request" and are priced on WhatsApp.
 export const hasPrice = n => n !== null && n !== undefined && n !== '' && Number(n) > 0;

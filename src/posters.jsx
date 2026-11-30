@@ -4,19 +4,32 @@ import { useShop } from './ctx';
 import { SHOP } from './config';
 import { Spark } from './ui';
 
-// Shown until the admin adds a poster in Dashboard > Posters.
-export const DEMO_POSTER = {
-  id: 'demo', tag: 'Coming soon', title: 'Shop opening soon',
-  text: `${SHOP.name} ${SHOP.tagline}. Fashion ornaments for ladies and gents. Grand opening offers on the way!`,
-};
-export const POSTER_TAGS = ['Shop offer', 'Item offer', 'New arrivals', 'Coming soon', 'News'];
+// Grand opening posters, shown until the admin adds a poster in Dashboard > Posters.
+export const DEMO_POSTERS = [
+  { id: 'open1', tag: 'Grand opening', title: 'We are now open!',
+    text: `${SHOP.name} ${SHOP.tagline} is live. Fashion ornaments for ladies and gents, delivered to your door.` },
+  { id: 'open2', tag: 'New arrivals', title: 'Fresh designs every week',
+    text: 'Earrings, jhumkas, necklaces, bracelets and more. Pick your favourites and order in a few taps.' },
+  { id: 'open3', tag: 'Easy ordering', title: 'Order and confirm on WhatsApp',
+    text: 'Add to bag, place your order, and we confirm it with you on WhatsApp.' },
+];
+export const POSTER_TAGS = ['Grand opening', 'Shop offer', 'Item offer', 'New arrivals', 'News'];
 
-// Active posters, newest first; the demo poster if there are none yet.
+// Active posters, newest first; the opening posters if there are none yet.
 export function usePosters() {
   const { posters } = useShop();
   if (posters === null) return null;
   const live = posters.filter(p => p.active !== false);
-  return live.length ? live : [DEMO_POSTER];
+  return live.length ? live : DEMO_POSTERS;
+}
+
+// Gold sparkles falling over the opening popup.
+function Confetti() {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 18 }, (_, k) => <i key={k} style={{ left: (k * 37 % 100) + '%', animationDelay: (k * 0.23 % 3).toFixed(2) + 's', animationDuration: (3 + k % 4 * 0.6) + 's' }} />)}
+    </div>
+  );
 }
 
 // Auto-advancing index; pauses while `hold` is true.
@@ -92,6 +105,7 @@ export function PosterPopup() {
   if (!open || !list) return null;
   return (
     <div className="pmodal" role="dialog" aria-modal="true" aria-label="Offers and news" onClick={e => e.target === e.currentTarget && close()}>
+      <Confetti />
       <div className="pbox">
         <button className="pclose" aria-label="Close" autoFocus onClick={close}>×</button>
         {list.map((p, k) => <div key={p.id} className={'pslide' + (k === i ? ' on' : '')} aria-hidden={k !== i}><Poster p={p} onGo={close} /></div>)}
