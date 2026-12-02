@@ -21,6 +21,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Supplier links. Never readable by customers.
+    match /productPrivate/{id} {
+      allow read, write: if isTeam();
+    }
+
     // Offer and news posters on the shop page. Only admin adds, edits and removes them.
     match /posters/{id} {
       allow read: if true;

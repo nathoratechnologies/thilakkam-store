@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { SHOP, rupee, shortId, hasPrice, priceText, lineText, totalText } from '../config';
+import { SHOP, rupee, shortId, hasPrice, priceText, lineText, totalText, daysText } from '../config';
 import { Loader, Gem } from '../ui';
 
 export default function Cart() {
@@ -38,7 +38,7 @@ export default function Cart() {
     if (!/^\d{6}$/.test(form.pincode.trim())) return setErr('Enter a 6-digit pincode.');
     setBusy(true);
     try {
-      const items = lines.map(({ p, q }) => ({ id: p.id, name: p.name, price: hasPrice(p.price) ? Number(p.price) : null, qty: q }));
+      const items = lines.map(({ p, q }) => ({ id: p.id, name: p.name, price: hasPrice(p.price) ? Number(p.price) : null, qty: q, days: Number(p.days) || 0 }));
       const order = {
         uid: user.uid, email: user.email, items, itemIds: items.map(i => i.id), total, // itemIds lets the buyer review these items later
         status: 'Placed', stockTaken: false, createdAt: Date.now(),
@@ -80,6 +80,7 @@ export default function Cart() {
             <div className="grow">
               <div className="lname">{p.name}</div>
               <div className="muted">{priceText(p.price)}</div>
+              {daysText(p.days) && <div className="muted small">{daysText(p.days)}</div>}
               <div className="qty">
                 <button onClick={() => add(p.id, -1)} aria-label={'One less ' + p.name}>−</button>
                 <span>{q}</span>

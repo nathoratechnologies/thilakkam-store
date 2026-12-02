@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink } from '../config';
+import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink, daysText } from '../config';
 import { STORE_PHOTOS } from '../catalog';
 import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
 import { when } from './Orders';
@@ -160,6 +160,7 @@ export function Product() {
         </>}
         {p.desc && <p className="muted">{p.desc}</p>}
         <p className="muted">{out ? 'Sold out' : p.stock <= 3 ? `Only ${p.stock} left` : 'In stock'}</p>
+        {daysText(p.days) && <p className="eta">🚚 {daysText(p.days)}</p>}
         <div className="actions">
           <button className="btn" disabled={out || q >= p.stock} onClick={() => add(p.id, 1)}>{q ? `Add one more (${q} in bag)` : 'Add to bag'}</button>
           {q > 0 && <Link to="/cart" className="btn ghost">Go to bag</Link>}

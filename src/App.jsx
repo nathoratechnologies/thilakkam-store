@@ -9,6 +9,7 @@ import Cart from './pages/Cart';
 import Orders from './pages/Orders';
 import Login from './pages/Login';
 import Admin from './pages/Admin';
+import OrderAlert from './alert';
 import Review from './pages/Review';
 
 function Header() {
@@ -43,6 +44,7 @@ export default function App() {
     <BrowserRouter>
       <Provider>
         <Header />
+        <OrderAlert />
         <main>
           <Routes>
             <Route path="/" element={<Home />} />

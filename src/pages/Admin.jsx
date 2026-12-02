@@ -4,7 +4,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { db, firebaseConfig } from '../firebase';
 import { useShop } from '../ctx';
-import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice, allCats, catKey, SECTIONS, whoOf, inSection } from '../config';
+import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice, allCats, catKey, SECTIONS, whoOf, inSection, deliverBy, dateText } from '../config';
 import { COLLECTION } from '../catalog';
 import { Loader, Gem, Stars, compress, reelEmbed } from '../ui';
 import { when } from './Orders';
@@ -33,9 +33,28 @@ export default function Admin() {
   );
 }
 
+// Supplier (Meesho) links by product id. Team only; null until loaded.
+function usePrivate() {
+  const [priv, setPriv] = useState(null);
+  useEffect(() => onSnapshot(collection(db, 'productPrivate'), s => {
+    setPriv(Object.fromEntries(s.docs.map(d => [d.id, d.data().sourceUrl || ''])));
+  }, e => console.error(e)), []);
+  return priv;
+}
+const httpUrl = s => { try { const u = new URL(s); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+// Message to the shop's own WhatsApp, with supplier links. Never sent to the customer.
+const ownMsg = (o, priv) => `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent([
+  `*Order ${shortId(o.id)}* (${o.status})`,
+  ...o.items.map((i, n) => `${n + 1}. ${i.name} x ${i.qty} - ${lineText(i.price, i.qty)}` + (priv?.[i.id] ? `\n   Buy: ${priv[i.id]}` : '')),
+  `Total: ${totalText(o.items, o.total)}`,
+  deliverBy(o) && `Deliver by: ${dateText(deliverBy(o))}`,
+  `${o.name}, ${o.phone}`, `${o.address} - ${o.pincode}`, o.note && `Note: ${o.note}`,
+].filter(Boolean).join('\n'))}`;
+
 /* ---------- Orders: admin + staff ---------- */
 function OrdersTab({ admin }) {
   const { products } = useShop();
+  const priv = usePrivate();
   const [orders, setOrders] = useState(null);
   const [show, setShow] = useState('Open');
   const [err, setErr] = useState('');
@@ -46,9 +65,9 @@ function OrdersTab({ admin }) {
 
   async function setStatus(o, status) {
     setErr('');
-    // Stock goes down when an order is first confirmed, and comes back if it is cancelled later.
-    const take = !o.stockTaken && !['Placed', 'Cancelled'].includes(status);
-    const give = o.stockTaken && status === 'Cancelled';
+    // Stock goes down when an order is Delivered, and comes back if that is undone.
+    const take = !o.stockTaken && status === 'Delivered';
+    const give = o.stockTaken && status !== 'Delivered';
     const patch = { status, updatedAt: Date.now(), stockTaken: take ? true : give ? false : !!o.stockTaken };
     try {
       const b = writeBatch(db);
@@ -61,6 +80,8 @@ function OrdersTab({ admin }) {
       catch { setErr('Could not update the status. Try again.'); }
     }
   }
+
+  const setDate = (o, v) => updateDoc(doc(db, 'orders', o.id), { deliverBy: v, updatedAt: Date.now() }).catch(() => setErr('Could not save the delivery date. Try again.'));
 
   if (!orders) return <Loader />;
   const open = o => !['Delivered', 'Cancelled'].includes(o.status);
@@ -94,7 +115,7 @@ function OrdersTab({ admin }) {
             <ul className="items">
               {o.items.map(i => (
                 <li key={i.id}>
-                  <span className="withpic"><span className="thumb sm">{pic(i.id) ? <img src={pic(i.id)} alt="" /> : <Gem size={18} />}</span>{i.name} × {i.qty}</span>
+                  <span className="withpic"><span className="thumb sm">{pic(i.id) ? <img src={pic(i.id)} alt="" /> : <Gem size={18} />}</span>{i.name} × {i.qty}{priv?.[i.id] && <a className="small" href={httpUrl(priv[i.id])} target="_blank" rel="noreferrer">Supplier ↗</a>}</span>
                   <span>{lineText(i.price, i.qty)}</span>
                 </li>
               ))}
@@ -106,10 +127,14 @@ function OrdersTab({ admin }) {
                   {STATUSES.map(s => <option key={s}>{s}</option>)}
                 </select>
               </label>
+              <label htmlFor={'dl-' + o.id}>Delivery date
+                <input id={'dl-' + o.id} type="date" value={deliverBy(o)} onChange={e => setDate(o, e.target.value)} />
+              </label>
               <a className="btn sm wa" target="_blank" rel="noopener"
-                href={`https://wa.me/91${o.phone}?text=${encodeURIComponent(`Hi ${o.name}, your ${SHOP.name} order ${shortId(o.id)} is now: ${o.status}.`)}`}>
+                href={`https://wa.me/91${o.phone}?text=${encodeURIComponent(`Hi ${o.name}, your ${SHOP.name} order ${shortId(o.id)} is now: ${o.status}.${!['Delivered', 'Cancelled'].includes(o.status) && deliverBy(o) ? ` Expected delivery: ${dateText(deliverBy(o))}.` : ''}`)}`}>
                 Send status on WhatsApp
               </a>
+              <a className="btn sm ghost" target="_blank" rel="noreferrer" href={ownMsg(o, priv)}>Send to my WhatsApp</a>
               {admin && <DeleteBtn label="Delete order" onYes={() => deleteDoc(doc(db, 'orders', o.id))} />}
             </div>
           </article>
@@ -128,12 +153,13 @@ function DeleteBtn({ label, onYes }) {
 }
 
 /* ---------- Products: admin only ---------- */
-const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '' };
+const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '', days: '', src: '', src0: '' };
 const NEW = '__new__';
 const photos = p => p.imgs?.length ? p.imgs : p.img ? [p.img] : [];
 
 function ProductsTab({ admin }) {
   const { products } = useShop();
+  const priv = usePrivate();
   const [f, setF] = useState(BLANK);
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -144,30 +170,44 @@ function ProductsTab({ admin }) {
   async function pick(e) {
     const files = [...e.target.files].slice(0, 4);
     if (!files.length) return;
-    try { setF({ ...f, imgs: await Promise.all(files.map(x => compress(x))) }); } catch { setErr('Could not read that photo. Try another one.'); }
+    try { const imgs = await Promise.all(files.map(x => compress(x))); setF(v => ({ ...v, imgs })); } catch { setErr('Could not read that photo. Try another one.'); }
+  }
+  // A copied photo can be pasted anywhere in the form.
+  async function paste(e) {
+    const files = [...e.clipboardData.files].filter(x => x.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    try { const more = await Promise.all(files.map(x => compress(x))); setF(v => ({ ...v, imgs: [...v.imgs, ...more].slice(0, 4) })); }
+    catch { setErr('Could not read that photo. Try another one.'); }
   }
   async function save(e) {
     e.preventDefault();
     setErr('');
+    const src = f.src.trim();
+    if (src && !httpUrl(src)) return setErr('Product link must start with https://');
     if (f.reel.trim() && !reelEmbed(f.reel)) return setErr('Reel link not recognised. Paste an Instagram reel or YouTube Shorts link.');
     if (f.cat === NEW && !f.newCat.trim()) return setErr('Type the new category name.');
     const cat = f.cat === NEW ? catKey(f.newCat, products) : f.cat;
     setBusy(true);
-    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
+    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), days: Math.max(0, Math.floor(Number(f.days) || 0)), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
     try {
-      if (edit) await updateDoc(doc(db, 'products', edit), data);
-      else await addDoc(collection(db, 'products'), { ...data, createdAt: Date.now() });
+      const ref = edit ? doc(db, 'products', edit) : doc(collection(db, 'products'));
+      const b = writeBatch(db);
+      if (edit) b.update(ref, data); else b.set(ref, { ...data, createdAt: Date.now() });
+      // The supplier link is kept out of the public product document.
+      if (src !== f.src0) b.set(doc(db, 'productPrivate', ref.id), { sourceUrl: src, updatedAt: Date.now() });
+      await b.commit();
       setF(BLANK); setEdit(null);
     } catch (e2) { console.error(e2); setErr('Could not save the item. Try again.'); }
     setBusy(false);
   }
-  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '', days: p.days || '', src: priv?.[p.id] || '', src0: priv?.[p.id] || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
     <div className="two">
       <section className="panel">
         <h2 className="h2">{edit ? 'Edit item' : 'Add new item'}</h2>
-        <form className="form" onSubmit={save}>
+        <form className="form" onSubmit={save} onPaste={paste}>
           <label htmlFor="p-name">Item name<input id="p-name" required value={f.name} onChange={set('name')} /></label>
           <label htmlFor="p-who">Section<select id="p-who" value={f.who} onChange={set('who')}>
             {SECTIONS.filter(([k]) => k !== 'all').map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="both">Both (Women and Men)</option>
@@ -181,9 +221,11 @@ function ProductsTab({ admin }) {
             <label htmlFor="p-price">Price (₹, optional)<input id="p-price" type="number" min="0" placeholder="Leave empty: price on request" value={f.price} onChange={set('price')} /></label>
             <label htmlFor="p-stock">Stock<input id="p-stock" type="number" min="0" required value={f.stock} onChange={set('stock')} /></label>
           </div>
+          <label htmlFor="p-days">Delivery days (optional, customers see this)<input id="p-days" type="number" min="0" max="90" placeholder="e.g. 7" value={f.days} onChange={set('days')} /></label>
+          <label htmlFor="p-src">Supplier / Meesho link (private, customers never see this)<input id="p-src" type="url" autoComplete="off" disabled={priv === null} placeholder={priv === null ? 'Loading…' : 'https://www.meesho.com/...'} value={f.src} onChange={set('src')} /></label>
           <label htmlFor="p-desc">Description (optional)<textarea id="p-desc" rows="2" value={f.desc} onChange={set('desc')} /></label>
           <label htmlFor="p-reel">Reel video link (optional)<input id="p-reel" type="url" inputMode="url" placeholder="Instagram reel or YouTube Shorts link" value={f.reel} onChange={set('reel')} /></label>
-          <label htmlFor="p-img">Photos (up to 4)<input id="p-img" type="file" accept="image/*" multiple onChange={pick} /></label>
+          <label htmlFor="p-img">Photos (up to 4): choose files, or copy a photo and paste it here<input id="p-img" type="file" accept="image/*" multiple onChange={pick} /></label>
           {f.imgs.length > 0 && <div className="previews">{f.imgs.map((src, n) => <img key={n} className="preview" src={src} alt={'Preview ' + (n + 1)} />)}</div>}
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save changes' : 'Add item'}</button>
@@ -195,7 +237,7 @@ function ProductsTab({ admin }) {
       <section>
         <h2 className="h2">Items ({products?.length || 0})</h2>
         {products === null ? <Loader /> : !products.length ? <p className="empty">No items yet. Add your first one.</p> : (
-          <ItemGrid products={products} admin={admin} onEdit={startEdit} />
+          <ItemGrid products={products} admin={admin} onEdit={p => priv ? startEdit(p) : setErr('Still loading. Check your internet and try again.')} />
         )}
       </section>
     </div>
@@ -244,7 +286,7 @@ function ItemGrid({ products, admin, onEdit }) {
               </div>
               <div className="iact">
                 <button className="link" onClick={() => onEdit(p)}>Edit</button>
-                {admin && <DeleteBtn label="Delete" onYes={() => deleteDoc(doc(db, 'products', p.id))} />}
+                {admin && <DeleteBtn label="Delete" onYes={() => { const b = writeBatch(db); b.delete(doc(db, 'products', p.id)); b.delete(doc(db, 'productPrivate', p.id)); return b.commit(); }} />}
               </div>
             </div>
           </article>

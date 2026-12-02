@@ -44,6 +44,18 @@ export const totalText = (items, total) => {
   if (!ask) return rupee(total);
   return total > 0 ? `${rupee(total)} + items on request` : ASK;
 };
+// Delivery time. Items carry `days`; an order can get a fixed date (deliverBy, 'YYYY-MM-DD') from the dashboard.
+export const daysText = d => Number(d) > 0 ? `Delivery in about ${d} ${Number(d) === 1 ? 'day' : 'days'}` : '';
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const deliverBy = o => {
+  if (o.deliverBy) return o.deliverBy;
+  const days = Math.max(0, ...(o.items || []).map(i => Number(i.days) || 0));
+  if (!days) return '';
+  const d = new Date(o.createdAt);
+  d.setDate(d.getDate() + days);
+  return ymd(d);
+};
+export const dateText = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
 export const shortId = id => '#' + id.slice(-6).toUpperCase();
 // WhatsApp link for a customer to ask the shop the price of an item that has none.
 export const askPriceLink = p => `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(

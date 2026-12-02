@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { STATUSES, shortId, lineText, totalText } from '../config';
+import { STATUSES, shortId, lineText, totalText, deliverBy, dateText } from '../config';
 import { Loader, Stars } from '../ui';
 
 const STEPS = STATUSES.filter(s => s !== 'Cancelled');
@@ -32,6 +32,7 @@ export default function Orders() {
               <span className="muted">{when(o.createdAt)}</span>
               <span className={'pill s-' + o.status.toLowerCase()}>{o.status}</span>
             </div>
+            {!['Cancelled', 'Delivered'].includes(o.status) && deliverBy(o) && <p className="eta">Expected delivery: <strong>{dateText(deliverBy(o))}</strong></p>}
             {o.status !== 'Cancelled' && (
               <ol className="track" aria-label={'Status: ' + o.status}>
                 {STEPS.map((s, i) => <li key={s} className={i <= at ? 'on' : ''}><i />{s}</li>)}
