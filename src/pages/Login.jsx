@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useShop, pending } from '../ctx';
@@ -14,6 +14,8 @@ const MSG = {
 
 export default function Login() {
   const { user, count } = useShop();
+  const buying = !!useLocation().state?.buy; // came here from Add
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, []);
   const [up, setUp] = useState(false);
   const [f, setF] = useState({ name: '', email: '', pass: '' });
   const [err, setErr] = useState('');
@@ -45,6 +47,7 @@ export default function Login() {
       <div className="panel">
         <h1 className="h1">{up ? 'Create account' : 'Login'}</h1>
         <p className="muted">{up ? 'Create an account to order and track your status.' : 'Customers, staff and admin all login here.'}</p>
+        {buying && <p className="ok" role="status">Please login first to order. Your item is saved in the bag.</p>}
         <form className="form" onSubmit={submit}>
           {up && <label htmlFor="l-name">Full name<input id="l-name" required value={f.name} onChange={set('name')} autoComplete="name" /></label>}
           <label htmlFor="l-email">Email<input id="l-email" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>

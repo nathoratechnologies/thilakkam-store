@@ -10,10 +10,11 @@ import { when } from './Orders';
 import { PosterBanner, PosterPopup } from '../posters';
 
 // Puts one piece in the bag (if it is not there yet) and opens the bag / address page. Quantity is changed there.
+// Signed-out visitors login first; Login then sends them on to the bag.
 function useBuy() {
-  const { cart, add } = useShop();
+  const { user, cart, add } = useShop();
   const nav = useNavigate();
-  return id => { if (!cart[id]) add(id, 1); nav('/cart'); };
+  return id => { if (!cart[id]) add(id, 1); nav(user === null ? '/login' : '/cart', user === null ? { state: { buy: true } } : undefined); };
 }
 
 function Card({ p, i }) {
