@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -12,6 +12,7 @@ export default function Cart() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(null);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, []);
 
   if (products === null || user === undefined) return <Loader />;
 
@@ -34,6 +35,8 @@ export default function Cart() {
   async function submit(e) {
     e.preventDefault();
     setErr('');
+    const over = lines.find(({ p, q }) => q > p.stock);
+    if (over) return setErr(over.p.stock > 0 ? `Only ${over.p.stock} left of ${over.p.name}. Reduce the quantity.` : `${over.p.name} is sold out. Remove it from your bag.`);
     if (!/^\d{10}$/.test(form.phone.trim())) return setErr('Enter a 10-digit phone number.');
     if (!/^\d{6}$/.test(form.pincode.trim())) return setErr('Enter a 6-digit pincode.');
     setBusy(true);

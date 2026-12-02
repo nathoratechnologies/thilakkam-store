@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
@@ -9,9 +9,17 @@ import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } fr
 import { when } from './Orders';
 import { PosterBanner, PosterPopup } from '../posters';
 
+// Puts one piece in the bag (if it is not there yet) and opens the bag / address page. Quantity is changed there.
+function useBuy() {
+  const { cart, add } = useShop();
+  const nav = useNavigate();
+  return id => { if (!cart[id]) add(id, 1); nav('/cart'); };
+}
+
 function Card({ p, i }) {
+  const buy = useBuy();
   const ref = useReveal();
-  const { cart, add, ratings } = useShop();
+  const { cart, ratings } = useShop();
   const q = cart[p.id] || 0;
   const out = !(p.stock > 0);
   const rt = ratings[p.id];
@@ -30,8 +38,8 @@ function Card({ p, i }) {
           {hasPrice(p.price)
             ? <span className="price">{priceText(p.price)}</span>
             : <a className="price ask asklink" href={askPriceLink(p)} target="_blank" rel="noopener">Request price</a>}
-          <button className={'btn sm' + (q ? ' ghost' : '')} disabled={out || q >= p.stock} onClick={() => add(p.id, 1)}>
-            {q ? `In bag (${q})` : 'Add'}
+          <button className={'btn sm' + (q ? ' ghost' : '')} disabled={out} onClick={() => buy(p.id)}>
+            {q ? 'Go to bag' : 'Add'}
           </button>
         </div>
       </div>
@@ -122,7 +130,8 @@ export default function Home() {
 
 export function Product() {
   const { id } = useParams();
-  const { products, cart, add, ratings } = useShop();
+  const buy = useBuy();
+  const { products, cart, ratings } = useShop();
   const [shown, setShown] = useState(0);
   const [big, setBig] = useState(false);
   if (products === null) return <Loader />;
@@ -162,8 +171,7 @@ export function Product() {
         <p className="muted">{out ? 'Sold out' : p.stock <= 3 ? `Only ${p.stock} left` : 'In stock'}</p>
         {daysText(p.days) && <p className="eta">🚚 {daysText(p.days)}</p>}
         <div className="actions">
-          <button className="btn" disabled={out || q >= p.stock} onClick={() => add(p.id, 1)}>{q ? `Add one more (${q} in bag)` : 'Add to bag'}</button>
-          {q > 0 && <Link to="/cart" className="btn ghost">Go to bag</Link>}
+          <button className="btn" disabled={out} onClick={() => buy(p.id)}>{q ? 'Go to bag' : 'Add to bag'}</button>
         </div>
         {reelEmbed(p.reel) && <div className="preel"><h2 className="h2">Watch the reel</h2><Reel url={p.reel} title={'Reel: ' + p.name} /></div>}
       </div>
