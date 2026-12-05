@@ -12,6 +12,8 @@ export const STATUSES = ['Placed', 'Confirmed', 'Packed', 'Shipped', 'Delivered'
 export const CATS = [
   ['all', 'All'], ['earrings', 'Earrings'], ['jhumkas', 'Jhumkas'], ['necklaces', 'Necklaces & Chains'], ['bracelets', 'Bracelets'],
   ['hair', 'Hair Accessories'], ['ladies', 'Ladies'], ['gents', 'Gents'],
+  ['sarees', 'Sarees'], ['kurtis', 'Kurtis & Tops'], ['dresses', 'Dresses & Gowns'], ['ethnic', 'Ethnic Sets'],
+  ['shirts', 'Shirts & T-Shirts'], ['pants', 'Pants & Jeans'],
 ];
 export const catName = k => (CATS.find(c => c[0] === k) || [k, k])[1];
 // Fixed categories plus any new ones typed in while adding items (stored as the typed name).

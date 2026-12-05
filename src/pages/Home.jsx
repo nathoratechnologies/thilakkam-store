@@ -7,7 +7,8 @@ import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPr
 import { STORE_PHOTOS } from '../catalog';
 import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
 import { when } from './Orders';
-import { PosterBanner, PosterPopup } from '../posters';
+import { PosterBanner } from '../posters';
+import TryOn, { isDress } from '../tryon';
 
 // Puts one piece in the bag (if it is not there yet) and opens the bag / address page. Quantity is changed there.
 // Signed-out visitors login first; Login then sends them on to the bag.
@@ -69,19 +70,18 @@ export default function Home() {
           <span className="nowopen pop">✦ Now open ✦</span>
           <div className="eyebrow rise" style={{ animationDelay: '0ms' }}>{SHOP.malayalam} · {SHOP.tagline}</div>
           <h1 className="rise" style={{ animationDelay: '120ms' }}>Ornaments that make every day <em>shine</em></h1>
-          <p className="rise" style={{ animationDelay: '240ms' }}>Fashion ornaments for ladies and gents. Add to bag, place your order, and we confirm it on WhatsApp.</p>
+          <p className="rise" style={{ animationDelay: '240ms' }}>Fashion ornaments and dresses for ladies and gents. Try them on with your own photo, add to bag, place your order, and we confirm it on WhatsApp.</p>
           <a href="#shop" className="btn rise" style={{ animationDelay: '360ms' }}>Shop the collection</a>
         </div>
       </section>
 
       <div className="marquee" aria-hidden="true">
         <div className="mtrack">
-          {[0, 1].map(n => <span key={n}>{['Grand opening', 'Earrings', 'Jhumkas', 'Necklaces', 'Bracelets', 'Hair accessories', 'Ladies', 'Gents', 'Order on WhatsApp'].map(t => <b key={t}>{t} <i>✦</i> </b>)}</span>)}
+          {[0, 1].map(n => <span key={n}>{['Grand opening', 'Earrings', 'Jhumkas', 'Necklaces', 'Bracelets', 'Sarees', 'Kurtis', 'Dresses', 'Ladies', 'Gents', 'Try it on', 'Order on WhatsApp'].map(t => <b key={t}>{t} <i>✦</i> </b>)}</span>)}
         </div>
       </div>
 
       <PosterBanner />
-      <PosterPopup />
 
       <section id="shop" className="wrap page">
         <div className="sections" role="group" aria-label="Shop for">
@@ -135,6 +135,7 @@ export function Product() {
   const { products, cart, ratings } = useShop();
   const [shown, setShown] = useState(0);
   const [big, setBig] = useState(false);
+  const [tryOn, setTryOn] = useState(false);
   if (products === null) return <Loader />;
   const p = products.find(x => x.id === id);
   if (!p) return <div className="wrap page narrow"><p className="empty">This item is no longer available.</p><Link to="/" className="btn">Back to shop</Link></div>;
@@ -171,6 +172,13 @@ export function Product() {
         {p.desc && <p className="muted">{p.desc}</p>}
         <p className="muted">{out ? 'Sold out' : p.stock <= 3 ? `Only ${p.stock} left` : 'In stock'}</p>
         {daysText(p.days) && <p className="eta">🚚 {daysText(p.days)}</p>}
+        {imgs.length > 0 && !out && (
+          <div className="trycall">
+            <div><strong>✨ See it on you</strong><span className="muted small">Want to try this {isDress(p) ? 'dress' : 'piece'} on your own photo before you buy?</span></div>
+            <button className="btn sm" onClick={() => setTryOn(true)}>Try it on</button>
+          </div>
+        )}
+        {tryOn && <TryOn p={p} imgs={imgs} inBag={q > 0} onClose={() => setTryOn(false)} onBuy={() => buy(p.id)} />}
         <div className="actions">
           <button className="btn" disabled={out} onClick={() => buy(p.id)}>{q ? 'Go to bag' : 'Add to bag'}</button>
         </div>

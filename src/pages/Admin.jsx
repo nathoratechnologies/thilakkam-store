@@ -331,7 +331,7 @@ function PostersTab() {
     <div className="two">
       <section className="panel">
         <h2 className="h2">{edit ? 'Edit poster' : 'Add poster'}</h2>
-        <p className="muted small">Posters pop up when someone opens the website and slide on the shop page. Upload a ready-made poster photo, or leave the photo empty and type a title to get a designed poster.</p>
+        <p className="muted small">Posters slide on the shop page. Upload a ready-made poster photo, or leave the photo empty and type a title to get a designed poster.</p>
         <form className="form" onSubmit={save}>
           <label htmlFor="ps-tag">Label<select id="ps-tag" value={f.tag} onChange={set('tag')}>
             <option value="">No label</option>{POSTER_TAGS.map(t => <option key={t}>{t}</option>)}
