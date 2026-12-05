@@ -130,8 +130,10 @@ function layout(kind, art, lm, W, H) {
   return null;
 }
 
-export default function TryOn({ p, imgs, onClose, onBuy, inBag }) {
+export default function TryOn({ p, imgs: shown, onClose, onBuy, inBag }) {
   const kind = kindOf(p);
+  // The clean try-on photo (if the shop added one) goes first.
+  const imgs = p.tryImg ? [p.tryImg, ...shown] : shown;
   const [src, setSrc] = useState(imgs[0]);
   const [photo, setPhoto] = useState(null);
   const [art, setArt] = useState(null);

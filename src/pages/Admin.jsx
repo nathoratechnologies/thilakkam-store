@@ -153,7 +153,7 @@ function DeleteBtn({ label, onYes }) {
 }
 
 /* ---------- Products: admin only ---------- */
-const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '', days: '', sizes: '', src: '', src0: '' };
+const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '', days: '', sizes: '', tryImg: '', src: '', src0: '' };
 const NEW = '__new__';
 const photos = p => p.imgs?.length ? p.imgs : p.img ? [p.img] : [];
 
@@ -180,6 +180,13 @@ function ProductsTab({ admin }) {
     try { const more = await Promise.all(files.map(x => compress(x))); setF(v => ({ ...v, imgs: [...v.imgs, ...more].slice(0, 4) })); }
     catch { setErr('Could not read that photo. Try another one.'); }
   }
+  // Jewellery: one clean photo (item only, plain background) makes the try-on look real.
+  async function pickTry(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { const tryImg = await compress(file, 900, 0.85); setF(v => ({ ...v, tryImg })); } catch { setErr('Could not read that photo. Try another one.'); }
+  }
   async function save(e) {
     e.preventDefault();
     setErr('');
@@ -189,7 +196,7 @@ function ProductsTab({ admin }) {
     if (f.cat === NEW && !f.newCat.trim()) return setErr('Type the new category name.');
     const cat = f.cat === NEW ? catKey(f.newCat, products) : f.cat;
     setBusy(true);
-    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), days: Math.max(0, Math.floor(Number(f.days) || 0)), sizes: parseSizes(f.sizes), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
+    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), days: Math.max(0, Math.floor(Number(f.days) || 0)), sizes: parseSizes(f.sizes), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, tryImg: f.tryImg || '', reel: f.reel.trim() };
     try {
       const ref = edit ? doc(db, 'products', edit) : doc(collection(db, 'products'));
       const b = writeBatch(db);
@@ -201,7 +208,7 @@ function ProductsTab({ admin }) {
     } catch (e2) { console.error(e2); setErr('Could not save the item. Try again.'); }
     setBusy(false);
   }
-  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '', days: p.days || '', sizes: (p.sizes || []).join(', '), src: priv?.[p.id] || '', src0: priv?.[p.id] || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '', days: p.days || '', sizes: (p.sizes || []).join(', '), tryImg: p.tryImg || '', src: priv?.[p.id] || '', src0: priv?.[p.id] || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
     <div className="two">
@@ -231,6 +238,8 @@ function ProductsTab({ admin }) {
           <label htmlFor="p-reel">Reel video link (optional)<input id="p-reel" type="url" inputMode="url" placeholder="Instagram reel or YouTube Shorts link" value={f.reel} onChange={set('reel')} /></label>
           <label htmlFor="p-img">Photos (up to 4): choose files, or copy a photo and paste it here<input id="p-img" type="file" accept="image/*" multiple onChange={pick} /></label>
           {f.imgs.length > 0 && <div className="previews">{f.imgs.map((src, n) => <img key={n} className="preview" src={src} alt={'Preview ' + (n + 1)} />)}</div>}
+          <label htmlFor="p-try">Try-on photo (jewellery, optional): only the item, no box or card, on a plain white background<input id="p-try" type="file" accept="image/*" onChange={pickTry} /></label>
+          {f.tryImg && <div className="previews"><img className="preview" src={f.tryImg} alt="Try-on photo" /><button type="button" className="link" onClick={() => setF(v => ({ ...v, tryImg: '' }))}>Remove try-on photo</button></div>}
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save changes' : 'Add item'}</button>
           {edit && <button type="button" className="btn ghost" onClick={() => { setEdit(null); setF(BLANK); }}>Cancel</button>}
