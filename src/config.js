@@ -58,6 +58,12 @@ export const deliverBy = o => {
   return ymd(d);
 };
 export const dateText = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
+// Sizes (dresses). A bag key is "productId" or "productId|size".
+export const parseSizes = s => [...new Set(String(s || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean))].slice(0, 20);
+export const bagKey = (id, size) => size ? id + '|' + size : id;
+export const splitKey = k => { const n = k.indexOf('|'); return n < 0 ? { id: k, size: '' } : { id: k.slice(0, n), size: k.slice(n + 1) }; };
+export const inBag = (cart, id) => Object.keys(cart).some(k => splitKey(k).id === id);
+export const sizeText = i => i.size ? ` (Size ${i.size})` : '';
 export const shortId = id => '#' + id.slice(-6).toUpperCase();
 // WhatsApp link for a customer to ask the shop the price of an item that has none.
 export const askPriceLink = p => `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(

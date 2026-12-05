@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink, daysText } from '../config';
+import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink, daysText, bagKey, inBag } from '../config';
 import { STORE_PHOTOS } from '../catalog';
 import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
 import { when } from './Orders';
@@ -15,16 +15,17 @@ import TryOn, { isDress } from '../tryon';
 function useBuy() {
   const { user, cart, add } = useShop();
   const nav = useNavigate();
-  return id => { if (!cart[id]) add(id, 1); nav(user === null ? '/login' : '/cart', user === null ? { state: { buy: true } } : undefined); };
+  return (id, size) => { const k = bagKey(id, size); if (!cart[k]) add(k, 1); nav(user === null ? '/login' : '/cart', user === null ? { state: { buy: true } } : undefined); };
 }
 
 function Card({ p, i }) {
   const buy = useBuy();
   const ref = useReveal();
   const { cart, ratings } = useShop();
-  const q = cart[p.id] || 0;
+  const q = inBag(cart, p.id);
   const out = !(p.stock > 0);
   const rt = ratings[p.id];
+  const sized = p.sizes?.length > 0;
   return (
     <article ref={ref} className="card reveal" style={{ transitionDelay: (i % 4) * 70 + 'ms' }}>
       <Link to={'/p/' + p.id} className="pic">
@@ -40,9 +41,9 @@ function Card({ p, i }) {
           {hasPrice(p.price)
             ? <span className="price">{priceText(p.price)}</span>
             : <a className="price ask asklink" href={askPriceLink(p)} target="_blank" rel="noopener">Request price</a>}
-          <button className={'btn sm' + (q ? ' ghost' : '')} disabled={out} onClick={() => buy(p.id)}>
-            {q ? 'Go to bag' : 'Add'}
-          </button>
+          {sized && !out
+            ? <Link className="btn sm" to={'/p/' + p.id}>Choose size</Link>
+            : <button className={'btn sm' + (q ? ' ghost' : '')} disabled={out} onClick={() => buy(p.id)}>{q ? 'Go to bag' : 'Add'}</button>}
         </div>
       </div>
     </article>
@@ -136,11 +137,17 @@ export function Product() {
   const [shown, setShown] = useState(0);
   const [big, setBig] = useState(false);
   const [tryOn, setTryOn] = useState(false);
+  const [size, setSize] = useState('');
+  const [ask, setAsk] = useState(false);
+  useEffect(() => { setSize(''); setAsk(false); }, [id]); // new item, new size choice
   if (products === null) return <Loader />;
   const p = products.find(x => x.id === id);
   if (!p) return <div className="wrap page narrow"><p className="empty">This item is no longer available.</p><Link to="/" className="btn">Back to shop</Link></div>;
-  const q = cart[p.id] || 0;
+  const sizes = p.sizes || [];
+  const q = cart[bagKey(p.id, size)] || 0;
   const out = !(p.stock > 0);
+  // Sized items need a size first.
+  const take = () => { if (sizes.length && !size) { setTryOn(false); setAsk(true); document.getElementById('sizes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } buy(p.id, size); };
   const imgs = p.imgs?.length ? p.imgs : p.img ? [p.img] : [];
   return (
     <div className="wrap page detail fade">
@@ -178,9 +185,18 @@ export function Product() {
             <button className="btn sm" onClick={() => setTryOn(true)}>Try it on</button>
           </div>
         )}
-        {tryOn && <TryOn p={p} imgs={imgs} inBag={q > 0} onClose={() => setTryOn(false)} onBuy={() => buy(p.id)} />}
+        {tryOn && <TryOn p={p} imgs={imgs} inBag={q > 0} onClose={() => setTryOn(false)} onBuy={take} />}
+        {sizes.length > 0 && !out && (
+          <div className="sizes" id="sizes" role="group" aria-labelledby="size-h">
+            <span id="size-h" className="small">Size{size ? ': ' + size : ''}</span>
+            <div className="chips">
+              {sizes.map(s => <button key={s} className="chip sm" aria-pressed={size === s} onClick={() => { setSize(s); setAsk(false); }}>{s}</button>)}
+            </div>
+            {ask && <p className="err" role="alert">Choose your size first.</p>}
+          </div>
+        )}
         <div className="actions">
-          <button className="btn" disabled={out} onClick={() => buy(p.id)}>{q ? 'Go to bag' : 'Add to bag'}</button>
+          <button className="btn" disabled={out} onClick={take}>{q ? 'Go to bag' : 'Add to bag'}</button>
         </div>
         {reelEmbed(p.reel) && <div className="preel"><h2 className="h2">Watch the reel</h2><Reel url={p.reel} title={'Reel: ' + p.name} /></div>}
       </div>

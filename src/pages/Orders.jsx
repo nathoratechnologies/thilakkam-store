@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { STATUSES, shortId, lineText, totalText, deliverBy, dateText } from '../config';
+import { STATUSES, shortId, lineText, totalText, deliverBy, dateText, sizeText } from '../config';
 import { Loader, Stars } from '../ui';
 
 const STEPS = STATUSES.filter(s => s !== 'Cancelled');
@@ -39,12 +39,12 @@ export default function Orders() {
               </ol>
             )}
             <ul className="items">
-              {o.items.map(i => {
+              {o.items.map((i, n) => {
                 const r = mine(i.id);
                 const canReview = o.status === 'Delivered' && (o.itemIds || []).includes(i.id);
                 return (
-                  <li key={i.id} className="oitem">
-                    <span>{i.name} × {i.qty}</span><span>{lineText(i.price, i.qty)}</span>
+                  <li key={n} className="oitem">
+                    <span>{i.name}{sizeText(i)} × {i.qty}</span><span>{lineText(i.price, i.qty)}</span>
                     {canReview && (
                       <span className="rv">
                         {r && <Stars value={r.rating} />}

@@ -4,7 +4,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { db, firebaseConfig } from '../firebase';
 import { useShop } from '../ctx';
-import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice, allCats, catKey, SECTIONS, whoOf, inSection, deliverBy, dateText } from '../config';
+import { STATUSES, SHOP, CATS, shortId, priceText, lineText, totalText, catName, hasPrice, allCats, catKey, SECTIONS, whoOf, inSection, deliverBy, dateText, parseSizes, sizeText } from '../config';
 import { COLLECTION } from '../catalog';
 import { Loader, Gem, Stars, compress, reelEmbed } from '../ui';
 import { when } from './Orders';
@@ -45,7 +45,7 @@ const httpUrl = s => { try { const u = new URL(s); return u.protocol === 'https:
 // Message to the shop's own WhatsApp, with supplier links. Never sent to the customer.
 const ownMsg = (o, priv) => `https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent([
   `*Order ${shortId(o.id)}* (${o.status})`,
-  ...o.items.map((i, n) => `${n + 1}. ${i.name} x ${i.qty} - ${lineText(i.price, i.qty)}` + (priv?.[i.id] ? `\n   Buy: ${priv[i.id]}` : '')),
+  ...o.items.map((i, n) => `${n + 1}. ${i.name}${sizeText(i)} x ${i.qty} - ${lineText(i.price, i.qty)}` + (priv?.[i.id] ? `\n   Buy: ${priv[i.id]}` : '')),
   `Total: ${totalText(o.items, o.total)}`,
   deliverBy(o) && `Deliver by: ${dateText(deliverBy(o))}`,
   `${o.name}, ${o.phone}`, `${o.address} - ${o.pincode}`, o.note && `Note: ${o.note}`,
@@ -113,9 +113,9 @@ function OrdersTab({ admin }) {
               {o.note && <div className="muted">Note: {o.note}</div>}
             </div>
             <ul className="items">
-              {o.items.map(i => (
-                <li key={i.id}>
-                  <span className="withpic"><span className="thumb sm">{pic(i.id) ? <img src={pic(i.id)} alt="" /> : <Gem size={18} />}</span>{i.name} × {i.qty}{priv?.[i.id] && <a className="small" href={httpUrl(priv[i.id])} target="_blank" rel="noreferrer">Supplier ↗</a>}</span>
+              {o.items.map((i, n) => (
+                <li key={n}>
+                  <span className="withpic"><span className="thumb sm">{pic(i.id) ? <img src={pic(i.id)} alt="" /> : <Gem size={18} />}</span>{i.name}{sizeText(i)} × {i.qty}{priv?.[i.id] && <a className="small" href={httpUrl(priv[i.id])} target="_blank" rel="noreferrer">Supplier ↗</a>}</span>
                   <span>{lineText(i.price, i.qty)}</span>
                 </li>
               ))}
@@ -153,7 +153,7 @@ function DeleteBtn({ label, onYes }) {
 }
 
 /* ---------- Products: admin only ---------- */
-const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '', days: '', src: '', src0: '' };
+const BLANK = { name: '', who: 'women', cat: 'earrings', newCat: '', price: '', stock: '', desc: '', imgs: [], reel: '', days: '', sizes: '', src: '', src0: '' };
 const NEW = '__new__';
 const photos = p => p.imgs?.length ? p.imgs : p.img ? [p.img] : [];
 
@@ -189,7 +189,7 @@ function ProductsTab({ admin }) {
     if (f.cat === NEW && !f.newCat.trim()) return setErr('Type the new category name.');
     const cat = f.cat === NEW ? catKey(f.newCat, products) : f.cat;
     setBusy(true);
-    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), days: Math.max(0, Math.floor(Number(f.days) || 0)), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
+    const data = { name: f.name.trim(), who: f.who, cat, price: f.price === '' ? null : Number(f.price), stock: Math.max(0, Math.floor(Number(f.stock))), days: Math.max(0, Math.floor(Number(f.days) || 0)), sizes: parseSizes(f.sizes), desc: f.desc.trim(), img: f.imgs[0] || '', imgs: f.imgs, reel: f.reel.trim() };
     try {
       const ref = edit ? doc(db, 'products', edit) : doc(collection(db, 'products'));
       const b = writeBatch(db);
@@ -201,7 +201,7 @@ function ProductsTab({ admin }) {
     } catch (e2) { console.error(e2); setErr('Could not save the item. Try again.'); }
     setBusy(false);
   }
-  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '', days: p.days || '', src: priv?.[p.id] || '', src0: priv?.[p.id] || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const startEdit = p => { setEdit(p.id); setF({ name: p.name, who: whoOf(p), cat: p.cat, newCat: '', price: p.price ?? '', stock: p.stock, desc: p.desc || '', imgs: photos(p), reel: p.reel || '', days: p.days || '', sizes: (p.sizes || []).join(', '), src: priv?.[p.id] || '', src0: priv?.[p.id] || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return (
     <div className="two">
@@ -220,6 +220,10 @@ function ProductsTab({ admin }) {
           <div className="pair">
             <label htmlFor="p-price">Price (₹, optional)<input id="p-price" type="number" min="0" placeholder="Leave empty: price on request" value={f.price} onChange={set('price')} /></label>
             <label htmlFor="p-stock">Stock<input id="p-stock" type="number" min="0" required value={f.stock} onChange={set('stock')} /></label>
+          </div>
+          <label htmlFor="p-sizes">Sizes (optional, for dresses; separate with commas)<input id="p-sizes" placeholder="e.g. S, M, L, XL or Free size" value={f.sizes} onChange={set('sizes')} /></label>
+          <div className="chips sub" role="group" aria-label="Quick sizes">
+            {[['S, M, L, XL, XXL', 'S–XXL'], ['28, 30, 32, 34, 36', '28–36'], ['Free size', 'Free size'], ['', 'No sizes']].map(([v, l]) => <button key={l} type="button" className="chip sm" onClick={() => setF(x => ({ ...x, sizes: v }))}>{l}</button>)}
           </div>
           <label htmlFor="p-days">Delivery days (optional, customers see this)<input id="p-days" type="number" min="0" max="90" placeholder="e.g. 7" value={f.days} onChange={set('days')} /></label>
           <label htmlFor="p-src">Supplier / Meesho link (private, customers never see this)<input id="p-src" type="url" autoComplete="off" disabled={priv === null} placeholder={priv === null ? 'Loading…' : 'https://www.meesho.com/...'} value={f.src} onChange={set('src')} /></label>

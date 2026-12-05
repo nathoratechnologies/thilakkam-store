@@ -39,7 +39,7 @@ function send_(o) {
   const id = '#' + o.id.slice(-6).toUpperCase();
   const items = (o.items || []).map((i, n) => {
     const url = source_(i.id);
-    return (n + 1) + '. ' + i.name + ' x ' + i.qty + (i.price ? ' - Rs ' + i.price * i.qty : ' - price on request') + (url ? '\n   Buy: ' + url : '');
+    return (n + 1) + '. ' + i.name + (i.size ? ' (Size ' + i.size + ')' : '') + ' x ' + i.qty + (i.price ? ' - Rs ' + i.price * i.qty : ' - price on request') + (url ? '\n   Buy: ' + url : '');
   }).join('\n');
   const short = 'New order ' + id + '\n' + items + '\nTotal: Rs ' + (o.total || 0);
   const full = short + '\n\n' + o.name + ', ' + o.phone + '\n' + o.address + ' - ' + o.pincode + (o.note ? '\nNote: ' + o.note : '') +

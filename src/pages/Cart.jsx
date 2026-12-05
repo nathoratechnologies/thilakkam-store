@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { addDoc, collection, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useShop } from '../ctx';
-import { SHOP, rupee, shortId, hasPrice, priceText, lineText, totalText, daysText } from '../config';
+import { SHOP, rupee, shortId, hasPrice, priceText, lineText, totalText, daysText, splitKey, sizeText } from '../config';
 import { Loader, Gem } from '../ui';
 
 export default function Cart() {
@@ -26,7 +26,9 @@ export default function Cart() {
     </div>
   );
 
-  const lines = Object.entries(cart).map(([id, q]) => ({ p: products.find(x => x.id === id), q })).filter(x => x.p);
+  const lines = Object.entries(cart).map(([k, q]) => { const { id, size } = splitKey(k); return { k, size, p: products.find(x => x.id === id), q }; }).filter(x => x.p);
+  // All sizes of one item share its stock.
+  const used = id => lines.filter(l => l.p.id === id).reduce((s, l) => s + l.q, 0);
   const total = lines.reduce((s, { p, q }) => s + (hasPrice(p.price) ? p.price * q : 0), 0);
   const totalLabel = totalText(lines.map(({ p }) => p), total);
   const form = f || { name: user?.name || '', phone: user?.phone || '', address: user?.address || '', pincode: user?.pincode || '', note: '' };
@@ -35,13 +37,13 @@ export default function Cart() {
   async function submit(e) {
     e.preventDefault();
     setErr('');
-    const over = lines.find(({ p, q }) => q > p.stock);
+    const over = lines.find(({ p }) => used(p.id) > p.stock);
     if (over) return setErr(over.p.stock > 0 ? `Only ${over.p.stock} left of ${over.p.name}. Reduce the quantity.` : `${over.p.name} is sold out. Remove it from your bag.`);
     if (!/^\d{10}$/.test(form.phone.trim())) return setErr('Enter a 10-digit phone number.');
     if (!/^\d{6}$/.test(form.pincode.trim())) return setErr('Enter a 6-digit pincode.');
     setBusy(true);
     try {
-      const items = lines.map(({ p, q }) => ({ id: p.id, name: p.name, price: hasPrice(p.price) ? Number(p.price) : null, qty: q, days: Number(p.days) || 0 }));
+      const items = lines.map(({ p, q, size }) => ({ id: p.id, name: p.name, price: hasPrice(p.price) ? Number(p.price) : null, qty: q, days: Number(p.days) || 0, ...(size ? { size } : {}) }));
       const order = {
         uid: user.uid, email: user.email, items, itemIds: items.map(i => i.id), total, // itemIds lets the buyer review these items later
         status: 'Placed', stockTaken: false, createdAt: Date.now(),
@@ -51,7 +53,7 @@ export default function Cart() {
       updateDoc(doc(db, 'users', user.uid), { name: order.name, phone: order.phone, address: order.address, pincode: order.pincode }).catch(() => {});
       const msg = [
         `*New order ${shortId(ref.id)} - ${SHOP.name}*`, '',
-        ...items.map((i, n) => `${n + 1}. ${i.name} x ${i.qty} - ${lineText(i.price, i.qty)}\n   ${location.origin}/p/${i.id}`),
+        ...items.map((i, n) => `${n + 1}. ${i.name}${sizeText(i)} x ${i.qty} - ${lineText(i.price, i.qty)}\n   ${location.origin}/p/${i.id}`),
         '', `*Total: ${totalText(items, total)}*`, '',
         `Name: ${order.name}`, `Phone: ${order.phone}`, `Address: ${order.address} - ${order.pincode}`,
         order.note && `Note: ${order.note}`,
@@ -77,17 +79,18 @@ export default function Cart() {
     <div className="wrap page two fade">
       <section>
         <h1 className="h1">Your bag</h1>
-        {lines.map(({ p, q }) => (
-          <div className="line" key={p.id}>
+        {lines.map(({ k, size, p, q }) => (
+          <div className="line" key={k}>
             <div className="thumb">{p.img ? <img src={p.img} alt="" /> : <Gem />}</div>
             <div className="grow">
               <div className="lname">{p.name}</div>
+              {size && <div className="small">Size: <strong>{size}</strong></div>}
               <div className="muted">{priceText(p.price)}</div>
               {daysText(p.days) && <div className="muted small">{daysText(p.days)}</div>}
               <div className="qty">
-                <button onClick={() => add(p.id, -1)} aria-label={'One less ' + p.name}>−</button>
+                <button onClick={() => add(k, -1)} aria-label={'One less ' + p.name}>−</button>
                 <span>{q}</span>
-                <button onClick={() => add(p.id, 1)} disabled={q >= p.stock} aria-label={'One more ' + p.name}>+</button>
+                <button onClick={() => add(k, 1)} disabled={used(p.id) >= p.stock} aria-label={'One more ' + p.name}>+</button>
               </div>
             </div>
             <div className="price">{lineText(p.price, q)}</div>
