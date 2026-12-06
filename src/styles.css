@@ -393,7 +393,7 @@ label.btn:has(+ .sr:focus-visible), .tstart label.btn:focus-within { outline: 2p
 .trycall > div { display: grid; gap: 2px; }
 .tryon { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 12px; background: rgba(8, 3, 7, .9); animation: fadein .25s ease both; overflow: auto; }
 .tbox { position: relative; width: min(640px, 100%); max-height: calc(100vh - 24px); overflow: auto; background: var(--bg2); border: 1px solid var(--gold); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
-.thead { display: flex; align-items: center; justify-content: space-between; }
+.thead { position: sticky; top: -16px; z-index: 3; margin: -16px -16px 0; padding: 12px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
 .thead .h2 { margin: 0; }
 .thead .vclose { position: static; }
 .tstart { display: grid; gap: 10px; }

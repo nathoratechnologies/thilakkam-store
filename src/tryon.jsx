@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { SHOP } from './config';
 
 /* Try it on: the customer's own photo with the item placed on them automatically.
@@ -246,8 +247,9 @@ export default function TryOn({ p, imgs: shown, onClose, onBuy, inBag }) {
     <label htmlFor={id}>{label}<input id={id} type="range" min={min} max={max} step={step} value={t[k]} onChange={e => setT({ ...t, [k]: Number(e.target.value) })} /></label>
   );
 
-  return (
-    <div className="tryon" role="dialog" aria-modal="true" aria-labelledby="try-h">
+  // Rendered on <body> so it always sits above the page header.
+  return createPortal(
+    <div className="tryon" role="dialog" aria-modal="true" aria-labelledby="try-h" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="tbox">
         <div className="thead">
           <h2 className="h2" id="try-h">Try it on</h2>
@@ -297,6 +299,7 @@ export default function TryOn({ p, imgs: shown, onClose, onBuy, inBag }) {
         )}
         {err && <p className="err" role="alert">{err}</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
