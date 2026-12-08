@@ -5,7 +5,7 @@ import { db } from '../firebase';
 import { useShop } from '../ctx';
 import { SHOP, SECTIONS, allCats, inSection, priceText, hasPrice, catName, askPriceLink, daysText, bagKey, inBag } from '../config';
 import { STORE_PHOTOS } from '../catalog';
-import { Gem, Spark, Loader, useReveal, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
+import { Gem, Loader, Stars, RatingBadge, Reel, reelEmbed } from '../ui';
 import { when } from './Orders';
 import { PosterBanner } from '../posters';
 import TryOn, { isDress } from '../tryon';
@@ -18,16 +18,15 @@ function useBuy() {
   return (id, size) => { const k = bagKey(id, size); if (!cart[k]) add(k, 1); nav(user === null ? '/login' : '/cart', user === null ? { state: { buy: true } } : undefined); };
 }
 
-function Card({ p, i }) {
+function Card({ p }) {
   const buy = useBuy();
-  const ref = useReveal();
   const { cart, ratings } = useShop();
   const q = inBag(cart, p.id);
   const out = !(p.stock > 0);
   const rt = ratings[p.id];
   const sized = p.sizes?.length > 0;
   return (
-    <article ref={ref} className="card reveal" style={{ transitionDelay: (i % 4) * 70 + 'ms' }}>
+    <article className="card">
       <Link to={'/p/' + p.id} className="pic">
         {p.img ? <img src={p.img} alt={p.name} loading="lazy" /> : <Gem size={64} />}
         {out ? <span className="tag out">Sold out</span> : p.stock <= 3 ? <span className="tag">Only {p.stock} left</span> : null}
@@ -64,23 +63,21 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <Spark className="s1" /><Spark className="s2" /><Spark className="s3" />
-        <div className="hglow" aria-hidden="true" />
-        <div className="hring" aria-hidden="true" />
         <div className="wrap hero-in">
-          <span className="nowopen pop">✦ Now open ✦</span>
-          <div className="eyebrow rise" style={{ animationDelay: '0ms' }}>{SHOP.malayalam} · {SHOP.tagline}</div>
-          <h1 className="rise" style={{ animationDelay: '120ms' }}>Ornaments that make every day <em>shine</em></h1>
-          <p className="rise" style={{ animationDelay: '240ms' }}>Fashion ornaments and dresses for ladies and gents. Try them on with your own photo, add to bag, place your order, and we confirm it on WhatsApp.</p>
-          <a href="#shop" className="btn rise" style={{ animationDelay: '360ms' }}>Shop the collection</a>
+          <div>
+            <p className="eyebrow"><span lang="ml">{SHOP.malayalam}</span>{SHOP.tagline}</p>
+            <h1>Earrings, jhumkas, chains and dresses, straight off our shop shelves.</h1>
+            <p className="lead">These are photos of the real pieces in our shop. Add what you like to your bag and place the order. We message you on WhatsApp to confirm the price and delivery.</p>
+            <div className="hcta">
+              <a href="#shop" className="btn">See all {(products || []).length || ''} pieces</a>
+              <a href={`https://wa.me/${SHOP.whatsapp}`} className="btn ghost" target="_blank" rel="noopener">Ask us on WhatsApp</a>
+            </div>
+          </div>
+          <figure>
+            <img className="hphoto" src="/store/store-11.jpg" alt={`Necklace cards on the wall at ${SHOP.name}`} />
+          </figure>
         </div>
       </section>
-
-      <div className="marquee" aria-hidden="true">
-        <div className="mtrack">
-          {[0, 1].map(n => <span key={n}>{['Grand opening', 'Earrings', 'Jhumkas', 'Necklaces', 'Bracelets', 'Sarees', 'Kurtis', 'Dresses', 'Ladies', 'Gents', 'Try it on', 'Order on WhatsApp'].map(t => <b key={t}>{t} <i>✦</i> </b>)}</span>)}
-        </div>
-      </div>
 
       <PosterBanner />
 
@@ -88,8 +85,7 @@ export default function Home() {
         <div className="sections" role="group" aria-label="Shop for">
           {SECTIONS.map(([k, l]) => (
             <button key={k} className="sec" aria-pressed={sec === k} onClick={() => pickSec(k)}>
-              <span className="secicon" aria-hidden="true">{k === 'women' ? '♀' : k === 'men' ? '♂' : '✦'}</span>{l}
-              <small>{k === 'all' ? (products || []).length : (products || []).filter(p => inSection(p, k)).length} items</small>
+              {l} <small>{k === 'all' ? (products || []).length : (products || []).filter(p => inSection(p, k)).length}</small>
             </button>
           ))}
         </div>
@@ -97,11 +93,11 @@ export default function Home() {
           <div className="chips" role="group" aria-label="Categories">
             {cats.map(([k, l]) => <button key={k} className="chip" aria-pressed={cat === k} onClick={() => setCat(k)}>{l}</button>)}
           </div>
-          <input className="search" id="search" type="search" placeholder="Search ornaments" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
+          <input className="search" id="search" type="search" placeholder="Search, e.g. jhumka" aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
         </div>
         {products === null ? <Loader /> : list.length === 0
           ? <p className="empty">{products.length ? 'Nothing matches. Try another search.' : 'New items are being added. Check back in a little while.'}</p>
-          : <div className="grid">{list.map((p, i) => <Card key={p.id} p={p} i={i} />)}</div>}
+          : <div className="grid">{list.map(p => <Card key={p.id} p={p} />)}</div>}
       </section>
 
       {reels.length > 0 && (
@@ -178,10 +174,10 @@ export function Product() {
         </>}
         {p.desc && <p className="muted">{p.desc}</p>}
         <p className="muted">{out ? 'Sold out' : p.stock <= 3 ? `Only ${p.stock} left` : 'In stock'}</p>
-        {daysText(p.days) && <p className="eta">🚚 {daysText(p.days)}</p>}
+        {daysText(p.days) && <p className="eta">{daysText(p.days)}</p>}
         {imgs.length > 0 && !out && (
           <div className="trycall">
-            <div><strong>✨ See it on you</strong><span className="muted small">Want to try this {isDress(p) ? 'dress' : 'piece'} on your own photo before you buy?</span></div>
+            <div><strong>See it on you</strong><span className="muted small">Want to try this {isDress(p) ? 'dress' : 'piece'} on your own photo before you buy?</span></div>
             <button className="btn sm" onClick={() => setTryOn(true)}>Try it on</button>
           </div>
         )}

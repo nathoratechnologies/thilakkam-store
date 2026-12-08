@@ -275,7 +275,7 @@ export default function TryOn({ p, imgs: shown, onClose, onBuy, inBag }) {
               {pose === undefined && <div className="tbusy" role="status"><span className="tspin" aria-hidden="true" />Finding you in the photo…</div>}
             </div>
             {pose !== undefined && <p className={found ? 'ok' : 'muted small'} role="status">{found
-              ? '✨ Placed on you. Drag or pinch to adjust if needed.'
+              ? 'Placed on you. Drag or pinch to adjust if needed.'
               : `Could not find your ${kind === 'ears' || kind === 'hair' ? 'face' : kind === 'wrist' ? 'hand' : 'body'} clearly. ${HINT[kind]} Or drag the item into place.`}</p>}
             {imgs.length > 1 && (
               <div className="thumbs" role="group" aria-label="Item photo to use">

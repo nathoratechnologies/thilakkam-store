@@ -61,6 +61,7 @@ export default function App() {
           <div className="wrap foot-in">
             <span className="brand small"><Gem size={20} /><span>{SHOP.name}</span></span>
             <span>{SHOP.malayalam} · {SHOP.tagline}</span>
+            <a href={'https://wa.me/' + SHOP.whatsapp} target="_blank" rel="noopener">WhatsApp +{SHOP.whatsapp.slice(0, 2)} {SHOP.whatsapp.slice(2, 7)} {SHOP.whatsapp.slice(7)}</a>
             {SHOP.instagram && <a href={'https://instagram.com/' + SHOP.instagram} target="_blank" rel="noopener">@{SHOP.instagram}</a>}
           </div>
         </footer>

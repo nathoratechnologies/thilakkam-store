@@ -2,17 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useShop } from './ctx';
 import { SHOP } from './config';
-import { Spark } from './ui';
 
 // Grand opening posters, shown until the admin adds a poster in Dashboard > Posters.
 export const DEMO_POSTERS = [
-  { id: 'open1', tag: 'Grand opening', title: 'We are now open!',
-    text: `${SHOP.name} ${SHOP.tagline} is live. Fashion ornaments and dresses for ladies and gents, delivered to your door.` },
-  { id: 'open2', tag: 'New arrivals', title: 'Fresh designs every week',
-    text: 'Earrings, jhumkas, necklaces, bracelets and more. Pick your favourites and order in a few taps.' },
-  { id: 'open3', tag: 'Easy ordering', title: 'Order and confirm on WhatsApp',
-    text: 'Add to bag, place your order, and we confirm it with you on WhatsApp.' },
-];
+  { id: 'open1', tag: 'Now online', title: 'The shop, on your phone',
+    text: 'The same earrings, chains and dresses you see on our shelves. Order from home and we deliver to your door.' },
+  { id: 'open2', tag: 'New stock', title: 'New cards go up every week',
+    text: 'Jhumkas, studs, bracelets and hair pieces come in all the time. Check back, or ask us on WhatsApp for something specific.' },
+  { id: 'open3', tag: 'How ordering works', title: 'Order here, confirm on WhatsApp',
+    text: 'Add pieces to your bag and place the order. We message you to confirm the price and the delivery date.' },
+]
 export const POSTER_TAGS = ['Grand opening', 'Shop offer', 'Item offer', 'New arrivals', 'News'];
 
 // Active posters, newest first; the opening posters if there are none yet.
@@ -42,10 +41,7 @@ export function Poster({ p, onGo }) {
   const item = p.productId && (products || []).find(x => x.id === p.productId);
   return (
     <div className={'poster' + (p.img ? ' photo' : ' design')}>
-      {p.img ? <img className="pimg" src={p.img} alt="" /> : <>
-        <Spark className="ps1" /><Spark className="ps2" /><Spark className="ps3" /><Spark className="ps4" />
-        <div className="pglow" aria-hidden="true" />
-      </>}
+      {p.img && <img className="pimg" src={p.img} alt="" />}
       <div className="ptext">
         {p.tag && <span className="ptag">{p.tag}</span>}
         {p.title && <h2 className="ptitle">{p.title}</h2>}
